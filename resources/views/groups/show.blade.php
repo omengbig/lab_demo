@@ -16,6 +16,17 @@
                 </div>
             @endif
 
+            @if(session('error') || $errors->any())
+                <div class="bg-red-50 border-l-4 border-red-400 p-4 rounded-md shadow-sm mb-4">
+                    @if(session('error'))
+                        <p class="text-sm text-red-700">{{ session('error') }}</p>
+                    @endif
+                    @foreach($errors->all() as $error)
+                        <p class="text-sm text-red-700">{{ $error }}</p>
+                    @endforeach
+                </div>
+            @endif
+
             <div class="flex flex-col md:flex-row justify-between items-center bg-white p-6 rounded-lg shadow-sm gap-4">
                 <div>
                     <h3 class="text-xl font-bold text-gray-900">Group Hub: {{ $group->name }}</h3>
@@ -26,7 +37,7 @@
                         Manage Roster
                     </a>
                     <a href="{{ route('groups.export.excel', $group) }}" class="inline-flex items-center px-4 py-2 bg-green-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-700 focus:bg-green-700 active:bg-green-900 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition ease-in-out duration-150" title="Export Excel">
-                        Export CSV
+                        Export Excel
                     </a>
                     <a href="{{ route('groups.export.pdf', $group) }}" class="inline-flex items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-700 focus:bg-red-700 active:bg-red-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition ease-in-out duration-150" title="Export PDF">
                         Export PDF
@@ -65,7 +76,17 @@
                         options: {
                             responsive: true,
                             plugins: {
-                                legend: { position: 'bottom' }
+                                legend: { position: 'bottom' },
+                                tooltip: {
+                                    callbacks: {
+                                        // e.g. "Present: 85.3%"
+                                        label: function (ctx) {
+                                            var total = ctx.dataset.data.reduce(function (a, b) { return a + b; }, 0);
+                                            var pct = total ? (ctx.parsed / total * 100).toFixed(1) : 0;
+                                            return ' ' + ctx.label + ': ' + pct + '%';
+                                        }
+                                    }
+                                }
                             }
                         }
                     });
@@ -77,7 +98,16 @@
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
                     <div class="flex flex-col sm:flex-row justify-between items-center mb-4 gap-4">
-                        <h3 class="text-lg font-medium">Master Attendance Grid</h3>
+                        <div>
+                            <h3 class="text-lg font-medium">Master Attendance Grid</h3>
+                            <!-- Add an empty session column; its PDF is uploaded from the grid -->
+                            <form action="{{ route('sessions.store', $group) }}" method="POST" class="mt-2 flex flex-wrap items-center gap-2">
+                                @csrf
+                                <input type="number" name="week_number" min="1" max="52" required placeholder="Week" value="{{ old('week_number') }}" class="w-20 text-sm border-gray-300 rounded-md px-2 py-1 focus:ring-indigo-500 focus:border-indigo-500">
+                                <input type="date" name="session_date" required value="{{ old('session_date') }}" class="text-sm border-gray-300 rounded-md px-2 py-1 focus:ring-indigo-500 focus:border-indigo-500">
+                                <button type="submit" class="px-3 py-1 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700">+ Add Session</button>
+                            </form>
+                        </div>
                         
                         <!-- Filters -->
                         <div class="flex space-x-2">
@@ -121,13 +151,43 @@
                                     <th scope="col" class="sticky-col sticky-col-5 bg-gray-50 px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200">Status</th>
                                     
                                     @foreach($sessions as $session)
-                                        <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200">
+                                        @php $sessionDate = \Carbon\Carbon::parse($session->session_date); @endphp
+                                        <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200 align-top">
                                             <div>Week {{ $session->week_number }}</div>
-                                            @if($session->session_date)
-                                                <div class="text-xs font-normal text-gray-400 mt-1">
-                                                    {{ \Carbon\Carbon::parse($session->session_date)->format('d/m/Y') }}
-                                                </div>
-                                            @endif
+                                            <div class="text-xs font-normal text-gray-400 mt-1">{{ $sessionDate->format('d/m/Y') }}</div>
+                                            @unless($session->isImported())
+                                                <div class="mt-1"><span class="px-1.5 py-0.5 text-[10px] font-semibold normal-case rounded bg-amber-100 text-amber-800">Not imported</span></div>
+                                            @endunless
+
+                                            <!-- Session actions: upload PDF / edit / delete -->
+                                            <div class="mt-2 flex justify-center items-center gap-1 normal-case">
+                                                <form action="{{ route('sessions.upload', $session) }}" method="POST" enctype="multipart/form-data">
+                                                    @csrf
+                                                    <label class="cursor-pointer p-1 rounded hover:bg-indigo-100 text-indigo-600 inline-flex" title="Upload & parse attendance PDF for Week {{ $session->week_number }}">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                                        <input type="file" name="pdf_file" accept=".pdf" class="hidden" onchange="if (this.files.length) this.form.submit()">
+                                                    </label>
+                                                </form>
+                                                <button type="button" class="p-1 rounded hover:bg-gray-200 text-gray-600" title="Edit session" onclick="document.getElementById('edit-session-{{ $session->id }}').classList.toggle('hidden')">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 9 17l.464-3.536z"/></svg>
+                                                </button>
+                                                <form action="{{ route('sessions.destroy', $session) }}" method="POST" onsubmit="return confirm('Delete the Week {{ $session->week_number }} session ({{ $sessionDate->format('d/m/Y') }})? All attendance records and reasons in it will be lost.')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="p-1 rounded hover:bg-red-100 text-red-600" title="Delete session">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                    </button>
+                                                </form>
+                                            </div>
+
+                                            <!-- Inline edit form (toggled by the pencil icon) -->
+                                            <form id="edit-session-{{ $session->id }}" action="{{ route('sessions.update', $session) }}" method="POST" class="hidden mt-2 space-y-1 normal-case">
+                                                @csrf
+                                                @method('PUT')
+                                                <input type="number" name="week_number" min="1" max="52" required value="{{ $session->week_number }}" class="w-full text-xs border-gray-300 rounded px-1 py-0.5" title="Week number">
+                                                <input type="date" name="session_date" required value="{{ $sessionDate->format('Y-m-d') }}" class="w-full text-xs border-gray-300 rounded px-1 py-0.5" title="Session date">
+                                                <button type="submit" class="w-full text-xs font-medium rounded bg-indigo-600 text-white hover:bg-indigo-700 py-0.5">Save</button>
+                                            </form>
                                         </th>
                                     @endforeach
                                 </tr>
@@ -166,14 +226,16 @@
                                                 $status = $attendance ? $attendance->status : 'absent'; 
                                             @endphp
                                             <td class="px-4 py-4 whitespace-nowrap text-center text-sm">
-                                                @if($status === 'present' || $status === 'late')
+                                                @if(!$session->isImported())
+                                                    <span class="text-gray-400" title="No attendance PDF imported yet">–</span>
+                                                @elseif($status === 'present' || $status === 'late')
                                                     <span class="text-green-500 font-bold text-lg" title="Present">✔️</span>
                                                 @else
                                                     <span class="text-red-500 font-bold text-lg" title="Absent">❌</span>
                                                     <div class="mt-1 flex justify-center">
-                                                        <form action="{{ route('attendances.reason', ['student' => $student->id, 'session' => $session->id]) }}" method="POST" class="flex items-center space-x-1">
+                                                        <form action="{{ route('attendances.reason', ['student' => $student->id, 'session' => $session->id]) }}" method="POST" class="flex items-start space-x-1">
                                                             @csrf
-                                                            <input type="text" name="reason" value="{{ $attendance ? $attendance->reason : '' }}" class="text-xs border-gray-300 rounded w-20 px-1 py-0.5 focus:ring-indigo-500" placeholder="Reason">
+                                                            <textarea name="reason" rows="1" maxlength="255" data-autogrow class="text-xs border-gray-300 rounded w-32 px-1 py-0.5 focus:ring-indigo-500 resize-none overflow-hidden whitespace-normal text-left leading-snug" placeholder="Reason">{{ $attendance ? $attendance->reason : '' }}</textarea>
                                                             <button type="submit" class="text-blue-500 hover:text-blue-700 bg-gray-100 border border-gray-200 rounded px-1" title="Save Reason">💾</button>
                                                         </form>
                                                     </div>
@@ -184,7 +246,7 @@
                                 @empty
                                     <tr>
                                         <td colspan="{{ 5 + $sessions->count() }}" class="px-6 py-12 whitespace-nowrap text-sm text-gray-500 text-center">
-                                            No attendance data found in this group. Import a PDF to populate the grid.
+                                            No students in this group yet. Use Manage Roster to import the registered students first.
                                         </td>
                                     </tr>
                                 @endforelse
@@ -196,4 +258,22 @@
 
         </div>
     </div>
+
+    <script>
+        // Reason boxes grow to fit their text; Enter saves (reasons are single-line).
+        document.querySelectorAll('textarea[data-autogrow]').forEach(function (el) {
+            var fit = function () {
+                el.style.height = 'auto';
+                el.style.height = el.scrollHeight + 'px';
+            };
+            el.addEventListener('input', fit);
+            el.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    el.form.requestSubmit();
+                }
+            });
+            fit();
+        });
+    </script>
 </x-app-layout>

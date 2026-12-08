@@ -22,4 +22,12 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Claude Code: personal settings (shared .claude/settings.json is committed)
+/.claude/settings.local.json
+
+# Database dumps (contain real student data)
 *.sql
+
+# Sample attendance PDFs and rosters (contain real student names and matric numbers)
+/sample

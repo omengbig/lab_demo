@@ -31,7 +31,8 @@ class Student extends Model
      */
     public function getAttendanceRateAttribute()
     {
-        $totalSessions = \App\Models\AttendanceSession::where('group_id', $this->group_id)->count();
+        // Sessions without an imported PDF yet don't count
+        $totalSessions = \App\Models\AttendanceSession::where('group_id', $this->group_id)->imported()->count();
 
         // Zero-session guard clause
         if ($totalSessions === 0) {

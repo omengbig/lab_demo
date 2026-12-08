@@ -45,7 +45,7 @@ class GroupController extends Controller
         }
 
         // Chart Data Calculation
-        $totalSessions = $sessions->count();
+        $totalSessions = $sessions->filter->isImported()->count();
         $totalStudentsForChart = $group->students->count();
         $totalPossible = $totalSessions * $totalStudentsForChart;
         

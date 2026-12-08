@@ -9,7 +9,7 @@
         th, td { border: 1px solid #ddd; padding: 6px; text-align: center; }
         th { background-color: #f3f4f6; }
         .text-left { text-align: left; }
-        .at-risk { color: #dc2626; font-weight: bold; }
+        tr.at-risk td { background-color: #fef08a; }
         .tick { color: #10B981; font-weight: bold; }
         .cross { color: #EF4444; font-weight: bold; }
     </style>
@@ -35,18 +35,20 @@
         </thead>
         <tbody>
             @foreach($students as $student)
-                <tr>
+                <tr class="{{ $student->is_at_risk ? 'at-risk' : '' }}">
                     <td>{{ $loop->iteration }}</td>
                     <td class="text-left">{{ $student->matrix_number }}</td>
-                    <td class="text-left {{ $student->is_at_risk ? 'at-risk' : '' }}">{{ $student->name }}</td>
-                    <td class="{{ $student->is_at_risk ? 'at-risk' : '' }}">{{ $student->attendance_rate }}%</td>
+                    <td class="text-left">{{ $student->name }}</td>
+                    <td>{{ $student->attendance_rate }}%</td>
                     @foreach($sessions as $session)
                         @php
                             $attendance = $student->attendances->firstWhere('attendance_session_id', $session->id);
                             $status = $attendance ? $attendance->status : 'absent';
                         @endphp
                         <td>
-                            @if($status === 'present' || $status === 'late')
+                            @if(!$session->isImported())
+                                <span style="color: #9ca3af;">–</span>
+                            @elseif($status === 'present' || $status === 'late')
                                 <span class="tick">&#10003;</span>
                             @else
                                 <span class="cross">X</span> {{ $attendance && $attendance->reason ? "({$attendance->reason})" : '' }}

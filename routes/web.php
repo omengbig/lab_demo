@@ -4,6 +4,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SemesterController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\AttendanceImportController;
+use App\Http\Controllers\AttendanceSessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -23,6 +24,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/groups/{group}/import', [AttendanceImportController::class, 'create'])->name('groups.import');
     Route::post('/groups/{group}/import', [AttendanceImportController::class, 'store'])->name('groups.import.store');
+    Route::post('/groups/{group}/import/preview', [AttendanceImportController::class, 'preview'])->name('groups.import.preview');
+
+    Route::post('/groups/{group}/sessions', [AttendanceSessionController::class, 'store'])->name('sessions.store');
+    Route::put('/sessions/{session}', [AttendanceSessionController::class, 'update'])->name('sessions.update');
+    Route::delete('/sessions/{session}', [AttendanceSessionController::class, 'destroy'])->name('sessions.destroy');
+    Route::post('/sessions/{session}/upload', [AttendanceSessionController::class, 'upload'])->name('sessions.upload');
     
     Route::get('/groups/{group}/export/excel', [\App\Http\Controllers\GroupExportController::class, 'excel'])->name('groups.export.excel');
     Route::get('/groups/{group}/export/pdf', [\App\Http\Controllers\GroupExportController::class, 'pdf'])->name('groups.export.pdf');

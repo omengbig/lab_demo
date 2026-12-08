@@ -1,4 +1,38 @@
-# Release Notes
+# Changelog
+
+## Unreleased (2026-12-09)
+
+### Added
+- **Session management in the Master Attendance Grid:** add a session (week + date) without a PDF, then upload and parse its attendance PDF from the upload icon in the session's column header. Sessions can be edited (week/date) or deleted (with their attendance records) from the same header.
+- **"Not imported" sessions:** sessions without a PDF show `–` and don't count towards attendance rates, at-risk status, or the pie chart until a PDF is uploaded. New migration adds `attendance_sessions.imported_at`; existing sessions are marked as imported.
+- **Auto-fill on the import page:** choosing an attendance PDF reads the week number and date from its header and fills in the form.
+- **Date mismatch warning** when a PDF uploaded into a session is dated differently from the session.
+- Pie chart tooltip shows the percentage on hover.
+- Error and validation messages are shown on the group page.
+- `phpoffice/phpspreadsheet` dependency for Excel export.
+
+### Changed
+- **One session per group per day:** importing a second PDF for the same date merges into the existing session instead of creating a duplicate, with one record per student (latest upload wins). Adding a session, or editing one, onto a date already in use is rejected.
+- **Attendance rule:** every student listed in the PDF is marked present, even without a check-out time. "Late" is no longer set by the import.
+- **Spreadsheet export** is now an Excel `.xlsx` file (was CSV). At-risk students are highlighted in yellow instead of a "⚠️ [AT-RISK]" name prefix. The PDF export uses the same yellow row highlight.
+- The absence reason box in the grid wraps and grows to fit longer text.
+- PDF parsing is shared between the import page and per-session upload (`App\Services\AttendancePdfImporter`).
+- Dependencies updated (Laravel 12.76 and related packages); `composer audit` reports no known vulnerabilities.
+
+### Removed
+- Unused `maatwebsite/excel` 1.x and its abandoned `phpoffice/phpexcel` dependency.
+
+### Fixed
+- `.docx` roster import found no students because Word formatting codes ended up in the extracted text. Rosters are now read table by table.
+- Roster names containing `/` (e.g. `A/L`, `A/P`) or `-` were cut short.
+- The import's "late"/"absent" detection could match a student's name (e.g. "Slater").
+- Outdated tests updated to match the current app: home page redirect, group-based import routes, and 6-digit code email verification. The full suite passes.
+
+---
+
+# Laravel Skeleton Release Notes
+
+*Upstream release notes from the `laravel/laravel` starter this project was created from.*
 
 ## [Unreleased](https://github.com/laravel/laravel/compare/v12.12.1...12.x)
 
